@@ -1,9 +1,9 @@
 import { CalendarDays, Command, PanelLeft, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { openDailyNote } from '../actions'
 import { trpc } from '../api'
 import { formatKeys } from '../platform'
-import { sidebar, ui, useSidebar, useUi, type Workspace as WorkspaceInfo } from '../state'
+import { sidebar, textSettingsCss, ui, useSidebar, useUi, type Workspace as WorkspaceInfo } from '../state'
 import { IconButton } from './IconButton'
 import { ContextMenu, Modal, StatusBar, Toasts } from './Overlays'
 import { Sidebar } from './Sidebar'
@@ -22,8 +22,17 @@ const useTheme = () => {
   }, [theme])
 }
 
+const useTextSettings = () => {
+  const text = useUi((s) => s.text)
+  // Before paint: the text styles have no fallback values.
+  useLayoutEffect(() => {
+    for (const [name, value] of textSettingsCss(text)) document.documentElement.style.setProperty(name, value)
+  }, [text])
+}
+
 export function Themed({ children }: { children: React.ReactNode }) {
   useTheme()
+  useTextSettings()
   return (
     <>
       {children}

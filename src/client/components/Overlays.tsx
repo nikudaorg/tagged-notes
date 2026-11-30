@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createNote, openNote, selectedTags } from '../actions'
 import { commands, activeNote } from '../commands'
 import { formatKeys } from '../platform'
-import { activeTabOf, allNotes, findGroup, layout, ui, useLayout, useNotes, useUi, type OpenTarget, type Theme } from '../state'
+import { activeTabOf, allNotes, findGroup, layout, textSettings, ui, useLayout, useNotes, useUi, type OpenTarget, type TextSetting, type Theme } from '../state'
 import type { NoteMeta } from '../../shared'
 import { editorRegistry } from './editorRegistry'
 import { TagInput } from './TagBar'
@@ -377,6 +377,41 @@ const treeShortcuts: ReadonlyArray<[string, string]> = [
   ['Mod-Enter', 'Open and start typing'],
 ]
 
+const textSettingDescriptions: { readonly [K in TextSetting]: string } = {
+  lineHeight: 'Space between the lines of a paragraph, as a multiple of the text size.',
+  paragraphSpacing: 'Extra space after each paragraph and list item, in multiples of the text size.',
+}
+
+function TextSettingRow({ setting }: { setting: TextSetting }) {
+  const value = useUi((s) => s.text[setting])
+  const { name, min, max, step, initial, unit } = textSettings[setting]
+  return (
+    <div className="setting">
+      <div>
+        <div className="setting-name">{name}</div>
+        <div className="setting-desc">{textSettingDescriptions[setting]}</div>
+      </div>
+      <div className="setting-range">
+        {value !== initial && (
+          <button type="button" className="setting-reset" onClick={() => ui.setTextSetting(setting, initial)}>
+            Reset
+          </button>
+        )}
+        <output>{unit === '' ? value.toFixed(2) : `${value.toFixed(2)} ${unit}`}</output>
+        <input
+          type="range"
+          aria-label={name}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => ui.setTextSetting(setting, e.target.valueAsNumber)}
+        />
+      </div>
+    </div>
+  )
+}
+
 function Settings() {
   const theme = useUi((s) => s.theme)
   const readable = useUi((s) => s.readableWidth)
@@ -412,6 +447,8 @@ function Settings() {
         </div>
         <input type="checkbox" className="toggle" checked={readable} onChange={(e) => ui.setReadableWidth(e.target.checked)} />
       </div>
+      <TextSettingRow setting="lineHeight" />
+      <TextSettingRow setting="paragraphSpacing" />
       <h3 className="setting-heading">Keyboard shortcuts</h3>
       <p className="setting-desc">
         Install the app (browser menu → Install) or open it as an app window so the browser passes {formatKeys('Ctrl-Tab')}, {formatKeys('Mod-w')}, {formatKeys('Mod-t')} and {formatKeys('Mod-n')} to it.

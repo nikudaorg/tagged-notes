@@ -187,6 +187,9 @@ const buildDecorations = (state: EditorState): DecorationSet => {
   const hide = (from: number, to: number) => {
     if (from < to) decos.push(hidden.range(from, to))
   }
+  /** End of a list or task marker together with the one space or tab that separates it from the item's text. */
+  const markerSlotEnd = (markerEnd: number) =>
+    Math.min(doc.lineAt(markerEnd).to, markerEnd + (/[ \t]/.test(doc.sliceString(markerEnd, markerEnd + 1)) ? 1 : 0))
   const lineClass = (from: number, to: number, cls: string) => {
     for (let pos = doc.lineAt(from).from; pos <= to; ) {
       const l = doc.lineAt(pos)
@@ -329,10 +332,30 @@ const buildDecorations = (state: EditorState): DecorationSet => {
           if (marker === undefined) return
           const checked = /x/i.test(doc.sliceString(marker.from, marker.to))
           const start = listMark?.from ?? marker.from
-          if (checked) decos.push(mark('cm-task-done').range(marker.to, to))
+          // Starts after the marker slot (see ListItem) so it doesn't split the slot in two.
+          if (checked && markerSlotEnd(marker.to) < to) decos.push(mark('cm-task-done').range(markerSlotEnd(marker.to), to))
           if (!touched(start, marker.to)) {
             decos.push(Decoration.replace({ widget: new CheckboxWidget(checked, marker.from) }).range(start, marker.to))
           }
+          return
+        }
+
+        case 'ListItem': {
+          const listMark = children(node, 'ListMark')[0]
+          if (listMark === undefined) return
+          const first = doc.lineAt(listMark.from)
+          // Only indentation may precede the marker; a list inside a blockquote keeps its plain layout.
+          // (A nested item's node starts at its parent's content column, which can be before its own marker.)
+          if (!/^[ \t]*$/.test(doc.sliceString(first.from, listMark.from))) return
+          const taskMarker = children(node, 'Task').flatMap((task) => children(task, 'TaskMarker'))[0]
+          const kind = taskMarker !== undefined ? 'task' : node.parent?.name === 'OrderedList' ? 'ordered' : 'bullet'
+          let depth = -1
+          for (let p = node.parent; p !== null; p = p.parent) if (p.name === 'BulletList' || p.name === 'OrderedList') depth++
+          const slotEnd = markerSlotEnd(taskMarker?.to ?? listMark.to)
+          decos.push(Decoration.line({ class: `cm-list-line cm-list-${kind}`, attributes: { style: `--list-depth: ${depth}` } }).range(first.from))
+          hide(first.from, listMark.from)
+          // Start-inclusive so it sorts before, and wraps, the bullet or checkbox widget that replaces the marker.
+          decos.push(Decoration.mark({ class: 'cm-list-marker', inclusiveStart: true }).range(listMark.from, slotEnd))
           return
         }
 
@@ -392,6 +415,8 @@ const buildDecorations = (state: EditorState): DecorationSet => {
 
   for (let i = 1; i <= doc.lines; i++) {
     const l = doc.line(i)
+    // Paragraph spacing goes after lines with text only, so blank separator lines don't add to it.
+    if (l.length === 0) decos.push(line('cm-blank-line').range(l.from))
     if (!pageBreakPattern.test(l.text)) continue
     if (touched(l.from, l.to)) decos.push(line('cm-pagebreak-src').range(l.from))
     else decos.push(Decoration.replace({ widget: new TextWidget('Page break', 'cm-pagebreak') }).range(l.from, l.to))

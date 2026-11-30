@@ -17,5 +17,5 @@ export {
   type OpenTarget,
 } from './layout'
 export { useSidebar, sidebar, type Panel } from './sidebar'
-export { useUi, ui, type MenuItem, type Modal, type Theme } from './ui'
+export { useUi, ui, textSettings, textSettingsCss, type MenuItem, type Modal, type Theme, type TextSetting, type TextSettings } from './ui'
 export { workspace, startWorkspace, type Workspace } from './workspace'

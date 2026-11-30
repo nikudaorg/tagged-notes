@@ -32,6 +32,9 @@ export const noteMenu = (noteId: NoteId, tabId: string, view: View) => [
   { kind: 'item', label: 'Delete', danger: true, run: () => void deleteNotes([noteId]) },
 ] as const
 
+/** The title as typed, with whitespace collapsed the way titles are stored. */
+const typedTitle = (el: HTMLElement) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+
 function InlineTitle({ note, tabId }: { note: NoteMeta; tabId: string }) {
   const ref = useRef<HTMLDivElement>(null)
 
@@ -42,17 +45,32 @@ function InlineTitle({ note, tabId }: { note: NoteMeta; tabId: string }) {
 
   useEffect(() => {
     const el = ref.current
-    if (el === null || !takeTitleFocusRequest(tabId)) return
+    if (el === null || !takeTitleFocusRequest(tabId, note.id)) return
     el.focus()
     document.getSelection()?.selectAllChildren(el)
-  }, [tabId])
+  }, [tabId, note.id])
+
+  /** Whether the title text was edited since it was last committed or reset. */
+  const edited = useRef(false)
 
   const commit = async () => {
     const el = ref.current
-    if (el === null) return
-    const value = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+    if (el === null || !edited.current) return
+    edited.current = false
+    const value = typedTitle(el)
     if (value === '' || !(await renameNote(note.id, value))) el.textContent = note.title
   }
+
+  // Commit a pending edit when the title goes away without losing focus first (another note opened in this tab).
+  useEffect(() => {
+    const el = ref.current
+    return () => {
+      if (el === null || !edited.current) return
+      edited.current = false
+      const value = typedTitle(el)
+      if (value !== '') void renameNote(note.id, value)
+    }
+  }, [note.id])
 
   return (
     <div
@@ -70,10 +88,12 @@ function InlineTitle({ note, tabId }: { note: NoteMeta; tabId: string }) {
           focusEditor(tabId, 'start')
         }
         if (e.key === 'Escape') {
+          edited.current = false
           e.currentTarget.textContent = note.title
           e.currentTarget.blur()
         }
       }}
+      onInput={() => (edited.current = true)}
       onBlur={() => void commit()}
       onPaste={(e) => {
         e.preventDefault()
@@ -175,6 +195,7 @@ export function NoteView({ tabId, view, active }: { tabId: string; view: View & 
   const note = useNotes((s) => s.notes[view.noteId])
   const readable = useUi((s) => s.readableWidth)
   const status = useNotes((s) => s.status)
+  const pressedOnEmptySpace = useRef(false)
 
   if (note === undefined) {
     return <div className="view-message">{status === 'loading' ? '' : 'This note no longer exists.'}</div>
@@ -204,13 +225,16 @@ export function NoteView({ tabId, view, active }: { tabId: string; view: View & 
     <div
       className={`view-content${readable ? ' is-readable' : ''}`}
       data-tab={tabId}
+      onMouseDown={(e) => (pressedOnEmptySpace.current = e.target === e.currentTarget)}
       onClick={(e) => {
-        // Clicking the empty space under a short note puts the cursor at its end.
-        if (e.target === e.currentTarget && view.mode === 'edit') focusEditor(tabId, 'end')
+        // Clicking the empty space under a short note puts the cursor at its end. A drag that starts in the text
+        // and ends out here also reports a click on this element; it must keep the selection it made.
+        if (e.target === e.currentTarget && pressedOnEmptySpace.current && view.mode === 'edit') focusEditor(tabId, 'end')
       }}
     >
       <div className="note-sizer">
-        <InlineTitle note={note} tabId={tabId} />
+        {/* Keyed by note so a title edit never carries over to the next note opened in this tab. */}
+        <InlineTitle key={note.id} note={note} tabId={tabId} />
         <TagBar note={note} />
         {view.mode === 'edit' ? <NoteEditor tabId={tabId} noteId={note.id} active={active} /> : <Reading noteId={note.id} />}
         <Backlinks note={note} />

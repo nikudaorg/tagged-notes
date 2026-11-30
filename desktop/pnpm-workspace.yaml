@@ -1,0 +1,5 @@
+# The desktop app is its own pnpm project, so installing the server doesn't download Electron.
+allowBuilds:
+  electron: true
+# Electron's packager walks node_modules to prune it, which needs a flat layout.
+nodeLinker: hoisted

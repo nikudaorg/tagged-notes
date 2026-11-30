@@ -1,0 +1,28 @@
+{
+  "name": "notes-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop window for the Notes app: its own app in the Dock, backed by the local server",
+  "type": "module",
+  "packageManager": "pnpm@11.15.1",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "start": "node scripts/build.ts && electron .",
+    "package": "node scripts/build.ts --package",
+    "install-app": "node scripts/build.ts --package --install",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@types/node": "26.6.11",
+    "electron": "45.5.0",
+    "typescript": "7.0.2"
+  }
+}

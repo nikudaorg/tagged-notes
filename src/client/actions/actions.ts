@@ -5,7 +5,9 @@ import {
   noteById,
   resolveLink,
   sidebar,
+  textSettingsCss,
   ui,
+  useUi,
   vaultUrl,
   workspace,
   type OpenTarget,
@@ -34,10 +36,13 @@ export const selectedTags = () => tagsOfSelection(sidebar.get().selection)
 const localDate = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-/** Tab whose inline title should grab focus once it renders (new notes start in rename mode). */
-let titleFocusRequest: string | undefined
-export const takeTitleFocusRequest = (tabId: string) => {
-  if (titleFocusRequest !== tabId) return false
+/**
+ * Note whose inline title should grab focus once it renders in the given tab (new notes start in rename mode).
+ * Keyed by note too: a new note opened in the current tab reuses that tab's title element.
+ */
+let titleFocusRequest: { readonly tabId: string; readonly noteId: NoteId } | undefined
+export const takeTitleFocusRequest = (tabId: string, noteId: NoteId) => {
+  if (titleFocusRequest?.tabId !== tabId || titleFocusRequest.noteId !== noteId) return false
   titleFocusRequest = undefined
   return true
 }
@@ -70,7 +75,7 @@ export const createNote = async (options: { tags?: ReadonlyArray<string>; title?
   )
   if (note === undefined) return undefined
   const tabId = openNote(note.id, options.target ?? { kind: 'current' })
-  if (options.title === undefined) titleFocusRequest = tabId
+  if (options.title === undefined) titleFocusRequest = { tabId, noteId: note.id }
   revealInTree(note, tags)
   return note
 }
@@ -288,7 +293,8 @@ export const exportPdf = async (id: NoteId) => {
   const styles = [...document.querySelectorAll('style, link[rel="stylesheet"]')].map((el) => el.outerHTML).join('\n')
   const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   doc.open()
-  doc.write(`<!doctype html><html data-theme="light"><head><meta charset="utf-8"><title>${escape(note.title)}</title><base href="${location.origin}${appBase}">${styles}</head>
+  const textCss = textSettingsCss(useUi.getState().text).map(([name, value]) => `${name}: ${value}`).join('; ')
+  doc.write(`<!doctype html><html data-theme="light" style="${textCss}"><head><meta charset="utf-8"><title>${escape(note.title)}</title><base href="${location.origin}${appBase}">${styles}</head>
 <body class="print-body"><article class="markdown-rendered print-document"><h1 class="print-title">${escape(note.title)}</h1>${renderMarkdown(r.body)}</article></body></html>`)
   doc.close()
   const loaded = (img: HTMLImageElement) =>

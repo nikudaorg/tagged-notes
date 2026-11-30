@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { z } from 'zod'
 import { create } from 'zustand'
 
 export type MenuItem =
@@ -16,6 +17,32 @@ export type Modal =
 
 export type Theme = 'system' | 'dark' | 'light'
 
+/**
+ * App-wide text layout settings: each one's range, default and the CSS variable it drives.
+ * They apply to every note, in the editor, the reading view and PDF export.
+ */
+export const textSettings = {
+  lineHeight: { name: 'Line height', min: 1.2, max: 2.4, step: 0.05, initial: 1.5, cssVar: '--line-height', unit: '' },
+  paragraphSpacing: { name: 'Paragraph spacing', min: 0, max: 2, step: 0.05, initial: 0, cssVar: '--paragraph-spacing', unit: 'em' },
+} as const
+export type TextSetting = keyof typeof textSettings
+export type TextSettings = { readonly [K in TextSetting]: number }
+
+const textSettingKeys = Object.keys(textSettings) as ReadonlyArray<TextSetting>
+
+/** A stored value outside the setting's range (or not a number) is ignored; no stored value means the default. */
+const storedTextSetting = (key: TextSetting) => {
+  const { min, max, initial } = textSettings[key]
+  const raw = localStorage.getItem(key)
+  if (raw === null) return initial
+  const parsed = z.coerce.number().min(min).max(max).safeParse(raw)
+  return parsed.success ? parsed.data : initial
+}
+
+/** CSS custom properties that apply the text settings, e.g. to set on the document root. */
+export const textSettingsCss = (values: TextSettings): ReadonlyArray<readonly [string, string]> =>
+  textSettingKeys.map((key) => [textSettings[key].cssVar, `${values[key]}${textSettings[key].unit}`])
+
 type UiState = {
   readonly menu: { readonly x: number; readonly y: number; readonly items: ReadonlyArray<MenuItem> } | undefined
   readonly toasts: ReadonlyArray<Toast>
@@ -23,6 +50,7 @@ type UiState = {
   readonly counts: { readonly words: number; readonly chars: number; readonly selection: boolean } | undefined
   readonly theme: Theme
   readonly readableWidth: boolean
+  readonly text: TextSettings
 }
 
 const storedTheme = localStorage.getItem('theme')
@@ -33,6 +61,7 @@ export const useUi = create<UiState>(() => ({
   counts: undefined,
   theme: storedTheme === 'dark' || storedTheme === 'light' ? storedTheme : 'system',
   readableWidth: localStorage.getItem('readableWidth') !== 'false',
+  text: { lineHeight: storedTextSetting('lineHeight'), paragraphSpacing: storedTextSetting('paragraphSpacing') },
 }))
 
 let toastSeq = 0
@@ -63,5 +92,9 @@ export const ui = {
   setReadableWidth: (readableWidth: boolean) => {
     localStorage.setItem('readableWidth', String(readableWidth))
     useUi.setState({ readableWidth })
+  },
+  setTextSetting: (key: TextSetting, value: number) => {
+    localStorage.setItem(key, String(value))
+    useUi.setState((s) => ({ text: { ...s.text, [key]: value } }))
   },
 }

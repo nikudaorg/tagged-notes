@@ -65,7 +65,25 @@ The app remembers the last vault you opened. To switch or add vaults, click the 
 
 ## 4. Make it feel like an app (recommended)
 
-In a normal browser tab, Chrome keeps some shortcuts for itself: `Ctrl+Tab`, `⌘W`, `⌘T` and `⌘N`. Install the app so it gets its own window and those shortcuts reach it:
+In a normal browser tab, Chrome keeps some shortcuts for itself: `Ctrl+Tab`, `⌘W`, `⌘T` and `⌘N`. Give the app its own window so those shortcuts reach it.
+
+### Desktop app (macOS)
+
+`desktop/` builds a small standalone app around the local server. It has its own name and icon, its own Dock and `⌘Tab` entry, and is found by Spotlight and Raycast like any other app:
+
+```sh
+cd ~/notes-app-web/desktop
+pnpm install
+pnpm run install-app --name "Notes"     # any name you like; installs ~/Applications/Notes.app
+```
+
+- If the server isn't running, the app starts the background service from step 5 and waits for it.
+- All of the app's shortcuts reach it. The window closes with `⇧⌘W`, and `⌘Q` quits.
+- Its settings (theme, line height, …) are its own, separate from the browser's.
+- Options: `--url http://localhost:5000` if the server runs on another port.
+- Run `pnpm run install-app` again after updating (step 6) when `desktop/` changed. Quit the app first.
+
+### Browser window
 
 - **Chrome:** open http://localhost:4317, then ⋮ menu → **Cast, save and share → Install page as app…**
 - Or launch a bare window from the terminal:
@@ -152,6 +170,8 @@ pnpm build
 
 Then restart the server: `Ctrl+C` and `pnpm start`, or `launchctl unload` + `load` / `systemctl --user restart notes-app`. Your vaults live outside this folder and are never touched by updates.
 
+If you use the desktop app and `desktop/` changed, rebuild it too: quit the app, then `cd desktop && pnpm install && pnpm run install-app --name "Notes"`.
+
 ---
 
 ## Using it
@@ -191,6 +211,8 @@ Then restart the server: `Ctrl+C` and `pnpm start`, or `launchctl unload` + `loa
 - **Attachments:** drop or paste any file into a note. Files are stored in the vault's hidden `.notes/attachments` folder, not next to your notes. Images, video, audio and PDFs show inline.
 - **PDF:** note menu (⋯) → **Export to PDF**, then choose "Save as PDF" in the print dialog. A line containing only `\pagebreak` starts a new page in the PDF; while editing it shows only as a marker.
 - The word and character count is shown bottom right. When text is selected, it counts the selection.
+- **Line height and paragraph spacing** are set in Settings (`⌘,`) and apply to every note, in the editor, the reading view and PDF export.
+- Nested list items indent by one step per level, whether you indent with tabs or spaces, and wrapped lines stay aligned with the item's text.
 
 ### History
 Note menu (⋯) → **Version history** lists every saved version with its time and highlights what changed. **Restore this version** adds the old text as a new version; nothing is ever removed from history.
@@ -276,3 +298,4 @@ Layout:
 - `src/server` is the Hono + tRPC server, with the vault storage in `src/server/vault`.
 - `src/client` is the React + CodeMirror 6 app.
 - `src/shared` holds the domain types used by both.
+- `desktop` is the Electron desktop app (its own pnpm project): `pnpm start` there runs it against the server, `pnpm typecheck` checks it.

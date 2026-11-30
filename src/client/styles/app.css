@@ -7,8 +7,10 @@
   --font-text-size: 16px;
   --font-ui-small: 13px;
   --font-ui-smaller: 12px;
-  --line-height: 1.5;
+  /* --line-height and --paragraph-spacing come from the text settings (state/ui.ts). */
   --file-line-width: 700px;
+  /* How far each nested list level is indented. */
+  --list-indent: 2em;
   --radius-s: 4px;
   --radius-m: 8px;
   --radius-l: 12px;
@@ -1171,7 +1173,33 @@ mark {
   min-height: 3em;
 }
 .note-editor .cm-line {
-  padding: 0;
+  padding: 0 0 var(--paragraph-spacing);
+}
+.note-editor .cm-line.cm-blank-line {
+  padding-bottom: 0;
+}
+
+/*
+ * List items: the raw indentation is hidden and each nesting level indents by --list-indent.
+ * The marker sits in a slot of --list-marker-width, and wrapped lines hang under the item's text.
+ */
+.note-editor .cm-line.cm-list-line {
+  --list-marker-width: 1.25em;
+  padding-left: calc(var(--list-depth) * var(--list-indent) + var(--list-marker-width));
+  text-indent: calc(-1 * var(--list-marker-width));
+}
+.note-editor .cm-line.cm-list-ordered {
+  --list-marker-width: 1.6em;
+}
+.note-editor .cm-line.cm-list-task {
+  --list-marker-width: 1.8em;
+}
+.note-editor .cm-list-line * {
+  text-indent: 0;
+}
+.cm-list-marker {
+  display: inline-block;
+  min-width: var(--list-marker-width);
 }
 .note-editor .cm-cursor {
   border-left: 2px solid var(--interactive-accent);
@@ -1515,7 +1543,7 @@ mark {
 .markdown-rendered h5 { font-size: var(--h5-size); font-weight: 600; }
 .markdown-rendered h6 { font-size: var(--h6-size); font-weight: 600; color: var(--text-muted); }
 .markdown-rendered p {
-  margin: 0 0 1em;
+  margin: 0 0 calc(1em + var(--paragraph-spacing));
 }
 .markdown-rendered strong {
   color: var(--text-bold);
@@ -1539,7 +1567,11 @@ mark {
   margin: 0 0 1em;
 }
 .markdown-rendered li {
-  margin: 0.15em 0;
+  margin: 0.15em 0 calc(0.15em + var(--paragraph-spacing));
+}
+.markdown-rendered li > ul,
+.markdown-rendered li > ol {
+  padding-inline-start: var(--list-indent);
 }
 .markdown-rendered li > p {
   margin: 0;
@@ -1998,6 +2030,34 @@ mark {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   line-height: 1.5;
+}
+.setting-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.setting-range input[type='range'] {
+  width: 150px;
+  accent-color: var(--interactive-accent);
+}
+.setting-range output {
+  min-width: 4.5em;
+  text-align: right;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+.setting-reset {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+.setting-reset:hover {
+  text-decoration: underline;
 }
 .setting-heading {
   font-size: 14px;
