@@ -3,7 +3,7 @@
  *
  *   node scripts/build.ts                       compile into dist/ (what `electron .` runs)
  *   node scripts/build.ts --package             also package it as a standalone app in out/
- *   node scripts/build.ts --package --install   also copy it to ~/Applications (macOS)
+ *   node scripts/build.ts --package --install   package it and install it to ~/Applications instead (macOS)
  *
  * Options: --name "My Notes" (default "Notes"), --url http://localhost:4317 (the server's default address).
  */
@@ -35,7 +35,8 @@ fs.writeFileSync(path.join(desktopDir, 'dist', appConfigFileName), JSON.stringif
 console.log(`Built dist/ for "${config.name}" at ${config.serverUrl}`)
 
 if (args.package) {
-  const outDir = path.join(desktopDir, 'out')
+  // When installing, package into a temporary folder: a second copy left in out/ would show up in Spotlight too.
+  const outDir = args.install ? fs.mkdtempSync(path.join(os.tmpdir(), 'notes-desktop-')) : path.join(desktopDir, 'out')
   const [packaged] = await packager({
     dir: desktopDir,
     out: outDir,
@@ -63,6 +64,7 @@ if (args.package) {
     execFileSync('ditto', [bundle, target], { stdio: 'inherit' })
     // Registers it right away for Spotlight, Raycast and Launchpad.
     execFileSync('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', ['-f', target])
+    fs.rmSync(outDir, { recursive: true, force: true })
     console.log(`Installed ${target}`)
   }
 }
