@@ -213,6 +213,7 @@ If you use the desktop app and `desktop/` changed, rebuild it too: quit the app,
 - The word and character count is shown bottom right. When text is selected, it counts the selection.
 - **Line height and paragraph spacing** are set in Settings (`⌘,`) and apply to every note, in the editor, the reading view and PDF export.
 - Nested list items indent by one step per level, whether you indent with tabs or spaces, and wrapped lines stay aligned with the item's text.
+- **Toggle items:** `- [>] Title` is a closed toggle and `- [v] Title` an open one. Everything indented under the item (nested lists, paragraphs, more toggles) is what it shows and hides. Click the triangle, or press `⌘Enter` on the item's line, to open or close it. The state is saved in the note, so it stays that way in every view and window. Enter at the end of an open toggle's title adds an item inside it; on a closed one it adds an item after everything the toggle hides.
 
 ### History
 Note menu (⋯) → **Version history** lists every saved version with its time and highlights what changed. **Restore this version** adds the old text as a new version; nothing is ever removed from history.
@@ -235,7 +236,7 @@ Note menu (⋯) → **Version history** lists every saved version with its time 
 
 Use the note menu → **Open in new window** for a separate window. All windows stay in sync.
 
-Editor: `⌘B` bold, `⌘I` italic, `⇧⌘H` highlight, `⌘K` markdown link, `⌘L` toggle checkbox, `⌥Enter` follow link, `⌘F` find in note.
+Editor: `⌘B` bold, `⌘I` italic, `⇧⌘H` highlight, `⌘K` markdown link, `⌘L` toggle checkbox, `⌘Enter` open/close toggle item, `⌥Enter` follow link, `⌘F` find in note.
 
 ---
 

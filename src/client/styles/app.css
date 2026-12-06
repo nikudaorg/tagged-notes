@@ -1194,6 +1194,9 @@ mark {
 .note-editor .cm-line.cm-list-task {
   --list-marker-width: 1.8em;
 }
+.note-editor .cm-line.cm-list-toggle {
+  --list-marker-width: 1.25em;
+}
 .note-editor .cm-list-line * {
   text-indent: 0;
 }
@@ -1572,6 +1575,7 @@ mark {
 .markdown-rendered li > ul,
 .markdown-rendered li > ol {
   padding-inline-start: var(--list-indent);
+  margin-bottom: 0;
 }
 .markdown-rendered li > p {
   margin: 0;
@@ -1583,6 +1587,65 @@ mark {
 .markdown-rendered li.task-list-item.is-checked {
   color: var(--text-muted);
   text-decoration: line-through;
+}
+
+/* Toggle items (`- [>]` closed, `- [v]` open): the triangle stands where the item's bullet would be. */
+.markdown-rendered li.toggle-item {
+  list-style: none;
+}
+.toggle-block > summary {
+  display: block;
+  position: relative;
+  cursor: pointer;
+}
+.toggle-block > summary::-webkit-details-marker {
+  display: none;
+}
+.toggle-block > summary::before {
+  position: absolute;
+  left: -1.15em;
+  top: calc((var(--line-height) - 1) * 0.5em);
+  width: 0.9em;
+  height: 1em;
+}
+.toggle-body > p {
+  margin: 0;
+}
+.toggle-body > ul,
+.toggle-body > ol {
+  padding-inline-start: var(--list-indent);
+  margin-bottom: 0;
+}
+.cm-toggle {
+  display: inline-block;
+  width: 0.9em;
+  height: 1em;
+  vertical-align: -0.12em;
+  cursor: pointer;
+}
+.cm-toggle::before,
+.toggle-block > summary::before {
+  content: '';
+  background: var(--text-muted);
+  clip-path: polygon(30% 22%, 74% 50%, 30% 78%);
+  transition: transform 120ms ease;
+}
+.cm-toggle::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cm-toggle.is-open::before,
+.toggle-block[open] > summary::before {
+  transform: rotate(90deg);
+}
+.cm-toggle.is-empty::before,
+.toggle-block.is-empty > summary::before {
+  background: var(--text-faint);
+}
+.cm-toggle:hover::before,
+.toggle-block > summary:hover::before {
+  background: var(--text-normal);
 }
 .markdown-rendered blockquote {
   margin: 0 0 1em;

@@ -1,6 +1,7 @@
 import { EditorSelection, type StateCommand } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { hostOf } from './livePreview'
+import { flipToggle, toggleItemOnLine } from './toggle'
 
 /** Wraps each selection in `marker`, or unwraps it when already wrapped. */
 export const toggleWrap = (marker: string): StateCommand => ({ state, dispatch }) => {
@@ -49,6 +50,46 @@ export const toggleChecklist: StateCommand = ({ state, dispatch }) => {
     return { from: line.from + indent.length, to: line.from + indent.length + listLen, insert: '- [ ] ' }
   })
   dispatch(state.update({ changes, userEvent: 'input' }))
+  return true
+}
+
+/** Mod-Enter: opens or closes the toggle item on the cursor's line. */
+export const flipToggleAtCursor: StateCommand = ({ state, dispatch }) => {
+  const toggle = toggleItemOnLine(state, state.selection.main.head)
+  if (toggle === undefined) return false
+  dispatch(state.update({ changes: flipToggle(toggle), userEvent: 'input' }))
+  return true
+}
+
+const listMarkerPattern = /^(?:[-*+]|(\d{1,9})([.)]))(?=[ \t]|$)/
+
+/**
+ * Enter at the end of a toggle's title, when something is nested under it. Plain list continuation would
+ * put the new item between the title and its content, taking the content away from the toggle. Instead an
+ * open toggle gets a new first item inside it, and a closed one a new item after all it hides.
+ */
+export const continueToggle: StateCommand = ({ state, dispatch }) => {
+  const range = state.selection.main
+  if (state.selection.ranges.length > 1 || !range.empty) return false
+  const toggle = toggleItemOnLine(state, range.head)
+  if (toggle === undefined || range.head !== toggle.titleTo || toggle.titleTo >= toggle.to) return false
+  const doc = state.doc
+  if (toggle.state === 'closed') {
+    const titleLine = doc.lineAt(toggle.listMark.from)
+    const mark = doc.sliceString(toggle.listMark.from, toggle.listMark.to)
+    const number = listMarkerPattern.exec(mark)
+    const next = number?.[1] !== undefined ? `${Number(number[1]) + 1}${number[2] ?? '.'}` : mark
+    const insert = `\n${doc.sliceString(titleLine.from, toggle.listMark.from)}${next} `
+    dispatch(state.update({ changes: { from: toggle.to, insert }, selection: { anchor: toggle.to + insert.length }, scrollIntoView: true, userEvent: 'input' }))
+    return true
+  }
+  // Open: indent and mark the new line like the first nested line.
+  let first = doc.lineAt(toggle.titleTo + 1)
+  while (first.text.trim() === '' && first.to < toggle.to) first = doc.line(first.number + 1)
+  const indent = /^(?:[ \t]*>)*[ \t]*/.exec(first.text)?.[0] ?? ''
+  const marker = listMarkerPattern.exec(first.text.slice(indent.length))?.[0]
+  const insert = `\n${indent}${marker !== undefined ? `${marker} ` : ''}`
+  dispatch(state.update({ changes: { from: range.head, insert }, selection: { anchor: range.head + insert.length }, scrollIntoView: true, userEvent: 'input' }))
   return true
 }
 

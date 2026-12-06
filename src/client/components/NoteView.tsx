@@ -13,6 +13,7 @@ import {
 } from '../actions'
 import { trpc, uploadFiles } from '../api'
 import { insertAttachments } from '../editor'
+import { flipToggleLine } from '../markdown'
 import { layout, ui, useNotes, useUi, workspace, type View } from '../state'
 import type { NoteId, NoteMeta } from '../../shared'
 import { editorRegistry } from './editorRegistry'
@@ -136,16 +137,30 @@ function Reading({ noteId }: { noteId: NoteId }) {
       return
     }
     if (target instanceof HTMLInputElement && target.classList.contains('task-checkbox')) {
-      const line = Number(target.dataset.line)
-      const { docs } = workspace()
-      const source = docs.peek(noteId)
-      if (source === undefined || !Number.isInteger(line) || line < 0) return
-      const lines = source.split('\n')
-      const text = lines[line]
-      if (text === undefined) return
-      lines[line] = text.replace(/\[([ xX])\]/, (_m, c: string) => (c === ' ' ? '[x]' : '[ ]'))
-      docs.replace(noteId, lines.join('\n'))
+      editSourceLine(target.dataset.line, (text) => text.replace(/\[([ xX])\]/, (_m, c: string) => (c === ' ' ? '[x]' : '[ ]')))
+      return
     }
+    const toggle = target.closest<HTMLElement>('summary.toggle-title')?.parentElement
+    // Links in a toggle's title open as links; the rest of the title opens and closes the toggle.
+    if (toggle instanceof HTMLDetailsElement && target.closest('a') === null) {
+      // The note holds whether a toggle is open; the re-render after the edit opens or closes it.
+      e.preventDefault()
+      editSourceLine(toggle.dataset.line, flipToggleLine)
+    }
+  }
+
+  /** Rewrites one line of the note's source, as numbered by the renderer's `data-line`. */
+  const editSourceLine = (lineAttr: string | undefined, edit: (text: string) => string | undefined) => {
+    const line = Number(lineAttr)
+    const { docs } = workspace()
+    const source = docs.peek(noteId)
+    if (source === undefined || !Number.isInteger(line) || line < 0) return
+    const lines = source.split('\n')
+    const text = lines[line]
+    const edited = text === undefined ? undefined : edit(text)
+    if (edited === undefined) return
+    lines[line] = edited
+    docs.replace(noteId, lines.join('\n'))
   }
 
   if (body === undefined) return <div className="reading-skeleton" aria-busy />

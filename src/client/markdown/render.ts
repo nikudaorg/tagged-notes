@@ -6,6 +6,7 @@ import footnote from 'markdown-it-footnote'
 import mark from 'markdown-it-mark'
 import { vaultFilePrefix } from '../api'
 import { pageBreakPattern } from '../../shared'
+import { parseToggleMarker, toggleMarkerLength } from './toggle'
 
 /** How the renderer reaches the outside world: vault files and other notes. */
 export type RenderContext = {
@@ -148,6 +149,41 @@ const callouts = (state: StateCore) => {
   }
 }
 
+/**
+ * `- [>] Title` and `- [v] Title` list items become `<details>` whose summary is the title and whose body
+ * is everything nested under the item. `data-line` is the item's source line, for opening and closing.
+ */
+const toggleItems = (state: StateCore) => {
+  const tokens = state.tokens
+  // Backwards, so the tokens inserted for an item never shift the indices still to be visited.
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const item = tokens[i]
+    const pOpen = tokens[i + 1]
+    const inline = tokens[i + 2]
+    const pClose = tokens[i + 3]
+    if (item?.type !== 'list_item_open' || pOpen?.type !== 'paragraph_open' || inline?.type !== 'inline' || pClose?.type !== 'paragraph_close') continue
+    const toggle = parseToggleMarker(inline.content)
+    const first = inline.children?.[0]
+    if (toggle === undefined || first?.type !== 'text') continue
+    first.content = first.content.slice(toggleMarkerLength).replace(/^[ \t]/, '')
+    let close = i + 4
+    while (close < tokens.length && !(tokens[close]?.type === 'list_item_close' && tokens[close]?.level === item.level)) close++
+    const empty = close === i + 4
+    const html = (content: string) => Object.assign(new state.Token('html_block', '', 0), { content })
+    // The title paragraph renders as the summary itself, without a <p>.
+    pOpen.hidden = true
+    pClose.hidden = true
+    item.attrJoin('class', 'toggle-item')
+    tokens.splice(close, 0, html('</div></details>'))
+    tokens.splice(i + 4, 0, html('</summary><div class="toggle-body">'))
+    tokens.splice(
+      i + 1,
+      0,
+      html(`<details class="toggle-block${empty ? ' is-empty' : ''}" data-line="${item.map?.[0] ?? -1}"${toggle === 'open' ? ' open' : ''}><summary class="toggle-title">`),
+    )
+  }
+}
+
 /** `- [ ]` and `- [x]` list items become checkboxes that remember their source line. */
 const taskLists = (state: StateCore) => {
   const tokens = state.tokens
@@ -189,6 +225,7 @@ const createMarkdown = (ctx: RenderContext) => {
   md.block.ruler.before('fence', 'math_block', mathBlock, { alt: ['paragraph', 'reference', 'blockquote', 'list'] })
   md.block.ruler.before('hr', 'page_break', pageBreak, { alt: ['paragraph'] })
   md.core.ruler.after('block', 'callouts', callouts)
+  md.core.ruler.push('toggle_items', toggleItems)
   md.core.ruler.push('task_lists', taskLists)
 
   md.renderer.rules.math_inline = (tokens, i) => renderMath(tokens[i]?.content ?? '', tokens[i]?.markup === '$$')

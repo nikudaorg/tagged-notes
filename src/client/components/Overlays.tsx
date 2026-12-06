@@ -365,6 +365,7 @@ const editorShortcuts: ReadonlyArray<[string, string]> = [
   ['Mod-Shift-h', 'Highlight'],
   ['Mod-k', 'Markdown link'],
   ['Mod-l', 'Toggle checkbox'],
+  ['Mod-Enter', 'Open or close toggle item'],
   ['Alt-Enter', 'Follow link under cursor'],
   ['Mod-f', 'Find in note'],
 ]

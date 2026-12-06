@@ -7,7 +7,7 @@ import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/sea
 import { EditorState, type Extension } from '@codemirror/state'
 import { drawSelection, dropCursor, EditorView, keymap } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
-import { followLinkAtCursor, insertAttachments, insertMarkdownLink, toggleChecklist, toggleWrap } from './commands'
+import { continueToggle, flipToggleAtCursor, followLinkAtCursor, insertAttachments, insertMarkdownLink, toggleChecklist, toggleWrap } from './commands'
 import { wikilinkCompletion } from './completion'
 import { editorHost, hostOf, livePreview, type EditorHost } from './livePreview'
 import { obsidianMarkdown } from './syntax'
@@ -47,6 +47,8 @@ const formatKeymap = keymap.of([
   { key: 'Mod-l', run: toggleChecklist },
   { key: 'Mod-k', run: insertMarkdownLink },
   { key: 'Alt-Enter', run: followLinkAtCursor },
+  { key: 'Mod-Enter', run: flipToggleAtCursor },
+  { key: 'Enter', run: continueToggle },
 ])
 
 const filesOf = (data: DataTransfer | null) => [...(data?.files ?? [])]

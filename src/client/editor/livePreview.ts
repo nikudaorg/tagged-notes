@@ -3,7 +3,8 @@ import { Facet, StateEffect, StateField, type EditorState, type Range } from '@c
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
 import { pageBreakPattern } from '../../shared'
-import { audioExtensions, imageExtensions, pdfExtension, renderMath, videoExtensions } from '../markdown'
+import { audioExtensions, imageExtensions, pdfExtension, renderMath, toggleMarkerLength, videoExtensions, type ToggleState } from '../markdown'
+import { flipToggle, keepCursorOutOfHiddenToggles, toggleContentHidden, toggleItemOf, type ToggleItem } from './toggle'
 
 /** What the editor needs from the app around it. */
 export type EditorHost = {
@@ -120,6 +121,30 @@ class CheckboxWidget extends WidgetType {
   }
 }
 
+class ToggleWidget extends WidgetType {
+  constructor(readonly state: ToggleState, readonly markerFrom: number, readonly empty: boolean) {
+    super()
+  }
+  eq(other: ToggleWidget) {
+    return other.state === this.state && other.markerFrom === this.markerFrom && other.empty === this.empty
+  }
+  toDOM(view: EditorView) {
+    const el = document.createElement('span')
+    el.className = `cm-toggle is-${this.state}${this.empty ? ' is-empty' : ''}`
+    el.setAttribute('role', 'button')
+    el.setAttribute('aria-expanded', String(this.state === 'open'))
+    el.setAttribute('aria-label', this.state === 'open' ? 'Close' : 'Open')
+    el.addEventListener('mousedown', (e) => {
+      e.preventDefault()
+      view.dispatch({ changes: flipToggle(this) })
+    })
+    return el
+  }
+  ignoreEvent() {
+    return true
+  }
+}
+
 class TextWidget extends WidgetType {
   constructor(readonly text: string, readonly className: string) {
     super()
@@ -190,6 +215,15 @@ const buildDecorations = (state: EditorState): DecorationSet => {
   /** End of a list or task marker together with the one space or tab that separates it from the item's text. */
   const markerSlotEnd = (markerEnd: number) =>
     Math.min(doc.lineAt(markerEnd).to, markerEnd + (/[ \t]/.test(doc.sliceString(markerEnd, markerEnd + 1)) ? 1 : 0))
+  /** The toggle widget in place of the list and toggle markers, and a closed toggle's nested content hidden. */
+  const decorateToggle = (toggle: ToggleItem) => {
+    const markerTo = toggle.markerFrom + toggleMarkerLength
+    const empty = toggle.titleTo >= toggle.to
+    if (!touched(toggle.listMark.from, markerTo)) {
+      decos.push(Decoration.replace({ widget: new ToggleWidget(toggle.state, toggle.markerFrom, empty) }).range(toggle.listMark.from, markerTo))
+    }
+    if (toggleContentHidden(toggle, ranges)) hide(toggle.titleTo, toggle.to)
+  }
   const lineClass = (from: number, to: number, cls: string) => {
     for (let pos = doc.lineAt(from).from; pos <= to; ) {
       const l = doc.lineAt(pos)
@@ -343,18 +377,20 @@ const buildDecorations = (state: EditorState): DecorationSet => {
         case 'ListItem': {
           const listMark = children(node, 'ListMark')[0]
           if (listMark === undefined) return
+          const toggle = toggleItemOf(doc, node)
+          if (toggle !== undefined) decorateToggle(toggle)
           const first = doc.lineAt(listMark.from)
           // Only indentation may precede the marker; a list inside a blockquote keeps its plain layout.
           // (A nested item's node starts at its parent's content column, which can be before its own marker.)
           if (!/^[ \t]*$/.test(doc.sliceString(first.from, listMark.from))) return
           const taskMarker = children(node, 'Task').flatMap((task) => children(task, 'TaskMarker'))[0]
-          const kind = taskMarker !== undefined ? 'task' : node.parent?.name === 'OrderedList' ? 'ordered' : 'bullet'
+          const kind = toggle !== undefined ? 'toggle' : taskMarker !== undefined ? 'task' : node.parent?.name === 'OrderedList' ? 'ordered' : 'bullet'
           let depth = -1
           for (let p = node.parent; p !== null; p = p.parent) if (p.name === 'BulletList' || p.name === 'OrderedList') depth++
-          const slotEnd = markerSlotEnd(taskMarker?.to ?? listMark.to)
+          const slotEnd = markerSlotEnd(toggle !== undefined ? toggle.markerFrom + toggleMarkerLength : (taskMarker?.to ?? listMark.to))
           decos.push(Decoration.line({ class: `cm-list-line cm-list-${kind}`, attributes: { style: `--list-depth: ${depth}` } }).range(first.from))
           hide(first.from, listMark.from)
-          // Start-inclusive so it sorts before, and wraps, the bullet or checkbox widget that replaces the marker.
+          // Start-inclusive so it sorts before, and wraps, the bullet, checkbox or toggle widget that replaces the marker.
           decos.push(Decoration.mark({ class: 'cm-list-marker', inclusiveStart: true }).range(listMark.from, slotEnd))
           return
         }
@@ -362,7 +398,7 @@ const buildDecorations = (state: EditorState): DecorationSet => {
         case 'ListMark': {
           const item = node.parent
           if (item?.parent?.name !== 'BulletList') return
-          if (node.nextSibling?.name === 'Task' || children(item, 'Task').length > 0) return
+          if (node.nextSibling?.name === 'Task' || children(item, 'Task').length > 0 || toggleItemOf(doc, item) !== undefined) return
           if (!touched(from, to + 1)) decos.push(Decoration.replace({ widget: new TextWidget('•', 'cm-bullet') }).range(from, to))
           return
         }
@@ -435,6 +471,7 @@ const decorationsField = StateField.define<DecorationSet>({
 /** Obsidian-style live preview: markup renders everywhere except where you are editing. */
 export const livePreview = [
   focusField,
+  keepCursorOutOfHiddenToggles,
   decorationsField,
   EditorView.focusChangeEffect.of((_state, focusing) => setFocus.of(focusing)),
 ]
