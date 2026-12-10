@@ -1,5 +1,6 @@
-import { appBase, fileUrl, trpc, uploadFiles } from '../api'
+import { fileUrl, trpc, uploadFiles } from '../api'
 import { createRenderer } from '../markdown'
+import { desktop, printFrame, withPdfFrame } from '../pdf'
 import {
   layout,
   noteById,
@@ -276,39 +277,26 @@ export const openHistory = (id: NoteId, target: OpenTarget = { kind: 'newTab' })
   layout.open({ kind: 'history', noteId: id }, target)
 
 /**
- * Prints the rendered note through a hidden frame; the browser's print dialog saves it as PDF.
- * `\pagebreak` lines become page breaks; on screen the editor stays pageless.
+ * Exports the rendered note as a PDF. The desktop app writes the file itself, with real text. A browser gives
+ * pages no way to do that, so there the note goes to the browser's print dialog, which can save a PDF.
  */
-export const exportPdf = async (id: NoteId) => {
-  const note = noteById(id)
-  if (note === undefined) return
-  await workspace().docs.flush([id])
-  const r = await guard(() => trpc.notes.get.query({ vaultId: vaultId(), id }))
-  if (r === undefined || r.kind !== 'found') return
-  const frame = document.createElement('iframe')
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
-  document.body.append(frame)
-  const doc = frame.contentDocument
-  if (doc === null) throw new Error('print frame has no document')
-  const styles = [...document.querySelectorAll('style, link[rel="stylesheet"]')].map((el) => el.outerHTML).join('\n')
-  const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  doc.open()
-  const textCss = textSettingsCss(useUi.getState().text).map(([name, value]) => `${name}: ${value}`).join('; ')
-  doc.write(`<!doctype html><html data-theme="light" style="${textCss}"><head><meta charset="utf-8"><title>${escape(note.title)}</title><base href="${location.origin}${appBase}">${styles}</head>
-<body class="print-body"><article class="markdown-rendered print-document"><h1 class="print-title">${escape(note.title)}</h1>${renderMarkdown(r.body)}</article></body></html>`)
-  doc.close()
-  const loaded = (img: HTMLImageElement) =>
-    img.complete
-      ? Promise.resolve()
-      : new Promise<void>((resolve) => {
-          img.addEventListener('load', () => resolve(), { once: true })
-          img.addEventListener('error', () => resolve(), { once: true })
-        })
-  await Promise.race([Promise.all([...doc.images].map(loaded)), new Promise((res) => setTimeout(res, 3000))])
-  await doc.fonts.ready
-  const win = frame.contentWindow
-  if (win === null) throw new Error('print frame has no window')
-  win.addEventListener('afterprint', () => frame.remove(), { once: true })
-  win.focus()
-  win.print()
-}
+export const exportPdf = (id: NoteId) =>
+  guard(async () => {
+    const note = noteById(id)
+    if (note === undefined) return
+    await workspace().docs.flush([id])
+    const r = await trpc.notes.get.query({ vaultId: vaultId(), id })
+    if (r.kind !== 'found') throw new Error(`"${note.title}" no longer exists`)
+    const source = { title: note.title, bodyHtml: renderMarkdown(r.body), textCss: textSettingsCss(useUi.getState().text) }
+    await withPdfFrame(source, async ({ frame, missingImages }) => {
+      const app = desktop
+      if (app === undefined) return printFrame(frame)
+      const result = await app.exportPdf({ frameName: frame.name, title: note.title })
+      if (result.kind === 'cancelled') return
+      if (result.kind === 'failed') throw new Error(`PDF export failed: ${result.message}`)
+      const without = missingImages === 0 ? '' : missingImages === 1 ? ', without 1 image that did not load' : `, without ${missingImages} images that did not load`
+      ui.toast(`Exported ${note.title}.pdf${without}`, {
+        action: { label: 'Show file', run: () => void guard(() => app.showExported(result.path)) },
+      })
+    })
+  })

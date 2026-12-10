@@ -22,6 +22,7 @@ import {
 } from 'electron'
 import { z } from 'zod'
 import { appConfigFileName, appConfigSchema } from './config.js'
+import { registerPdfExport } from './pdfExport.js'
 
 const config = appConfigSchema.parse(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, appConfigFileName), 'utf8')))
 const appOrigin = new URL(config.serverUrl).origin
@@ -111,7 +112,13 @@ const windowOptions = (): BrowserWindowConstructorOptions => ({
   minHeight: 320,
   // Matches the app's background so a new window doesn't flash white in dark mode.
   backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
-  webPreferences: { contextIsolation: true, sandbox: true, spellcheck: true, plugins: true },
+  webPreferences: {
+    contextIsolation: true,
+    sandbox: true,
+    spellcheck: true,
+    plugins: true,
+    preload: path.join(import.meta.dirname, 'preload.cjs'),
+  },
 })
 
 let mainWindow: BrowserWindow | undefined
@@ -167,6 +174,8 @@ const contextMenu = (contents: WebContents, p: ContextMenuParams): MenuItemConst
     : [{ role: 'copy', enabled: p.editFlags.canCopy }, { role: 'selectAll' }]
   return [...spelling, ...link, ...editing]
 }
+
+registerPdfExport(isAppUrl)
 
 app.on('web-contents-created', (_e, contents) => {
   // The app opens notes in new windows itself; anything outside it belongs in the browser.

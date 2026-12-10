@@ -2363,6 +2363,8 @@ mark {
 /* ---------------------------------------------------------------- print / PDF */
 
 body.print-body {
+  /* The system font is a variable font, which PDFs can only hold as fragments that select and render badly in some viewers. */
+  --font-text: 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
   overflow: visible;
   height: auto;
   background: #fff;
@@ -2374,6 +2376,17 @@ body.print-body {
 }
 .print-title {
   margin-top: 0 !important;
+}
+
+/* Pages can't scroll sideways: code wraps, and wide tables and formulas are scaled down (see pdf/frame.ts). */
+.print-document pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.print-document pre,
+.print-document .math-block,
+.print-document .katex-display {
+  overflow: visible;
 }
 
 @page {
@@ -2400,9 +2413,6 @@ body.print-body {
   }
   .markdown-rendered a {
     color: inherit;
-  }
-  .pdf-embed {
-    display: none;
   }
 }
 
